@@ -1,17 +1,35 @@
-const express = require('express');
-const sqlite3 = require('sqlite3').verbose();
-const bodyParser = require('body-parser');
-const cors = require('cors');
+import express, { Request, Response, NextFunction } from 'express';
+import sqlite3 from 'sqlite3';
+import bodyParser from 'body-parser';
+import cors from 'cors';
 
 const app = express();
 const port = process.env.PORT || 3001;
 
-const validatePhone = (phone) => {
+interface User {
+  id?: number;
+  username: string;
+  password: string;
+  email: string;
+  pets: string;
+  phone: string;
+}
+
+interface UserRequest {
+  username: string;
+  email: string;
+  password: string;
+  dogBreeds?: string[];
+  customBreed?: string;
+  phone: string;
+}
+
+const validatePhone = (phone: string): boolean => {
   const cleanedPhone = phone.replace(/[\s\-]/g, '');
   return /^\+7\d{10}$/.test(cleanedPhone);
 };
 
-const formatPhone = (phone) => {
+const formatPhone = (phone: string): string => {
   const cleaned = phone.replace(/[^\d]/g, '');
   if (cleaned.length === 11 && cleaned.startsWith('7')) {
     return `+7 ${cleaned.slice(1, 4)} ${cleaned.slice(4, 7)} ${cleaned.slice(7, 9)} ${cleaned.slice(9, 11)}`;
@@ -19,7 +37,7 @@ const formatPhone = (phone) => {
   return phone;
 };
 
-const db = new sqlite3.Database('./users.db', (err) => {
+const db = new sqlite3.Database('./users.db', (err: Error | null) => {
   if (err) {
     console.error('Ошибка:', err.message);
   } else {
@@ -31,7 +49,7 @@ const db = new sqlite3.Database('./users.db', (err) => {
       email TEXT NOT NULL UNIQUE,
       pets TEXT,
       phone TEXT NOT NULL UNIQUE
-    )`, (err) => {
+    )`, (err: Error | null) => {
       if (err) {
         console.error('Ошибка создания таблицы:', err.message);
       } else {
@@ -44,30 +62,30 @@ const db = new sqlite3.Database('./users.db', (err) => {
 app.use(cors());
 app.use(bodyParser.json());
 
-app.post('/api/users', (req, res) => {
-  const { username, email, password, dogBreeds, customBreed, phone } = req.body;
-
+app.post('/api/users', (req: Request, res: Response) => {
+  const { username, email, password, dogBreeds, customBreed, phone }: UserRequest = req.body;
+  
   if (!username || !email || !password || !phone) {
     return res.status(400).json({ error: 'Обязательные поля отсутствуют' });
   }
-
+  
   if (!validatePhone(phone)) {
     return res.status(400).json({ error: 'Неверный формат телефона (+7 + 10 цифр)' });
   }
-
+  
   let petsArray = dogBreeds || [];
   if (customBreed && customBreed.trim()) {
     petsArray = [...petsArray, customBreed.trim()];
   }
+  
   const petsStr = JSON.stringify(petsArray);
-
   const formattedPhone = formatPhone(phone);
-
+  
   const stmt = db.prepare('INSERT INTO users (username, password, email, pets, phone) VALUES (?, ?, ?, ?, ?)');
-  stmt.run(username, password, email, petsStr, formattedPhone, function(err) {
+  stmt.run(username, password, email, petsStr, formattedPhone, function(this: sqlite3.RunResult, err: Error | null) {
     if (err) {
       console.error('Ошибка вставки:', err.message);
-      if (err.code === 'SQLITE_CONSTRAINT') {
+      if ((err as any).code === 'SQLITE_CONSTRAINT') {
         return res.status(400).json({ error: 'Email или телефон уже используется' });
       }
       return res.status(500).json({ error: 'Ошибка базы' });
@@ -77,8 +95,8 @@ app.post('/api/users', (req, res) => {
   stmt.finalize();
 });
 
-app.get('/api/users', (req, res) => {
-  db.all('SELECT * FROM users', [], (err, rows) => {
+app.get('/api/users', (req: Request, res: Response) => {
+  db.all('SELECT * FROM users', [], (err: Error | null, rows: User[]) => {
     if (err) {
       res.status(500).json({ error: 'Ошибка' });
     } else {
@@ -97,7 +115,7 @@ app.listen(port, () => {
 });
 
 process.on('SIGINT', () => {
-  db.close((err) => {
+  db.close((err: Error | null) => {
     if (err) {
       console.error('Ошибка:', err.message);
     }

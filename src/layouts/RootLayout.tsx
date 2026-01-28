@@ -16,7 +16,7 @@ export default function RootLayout() {
         <Outlet />
       </main>
       <footer style={{ padding: '1rem', textAlign: 'center', fontSize: '0.8rem', color: '#666' }}>
-        © 2025 Лапки на Прогулке
+        © 2026 Лапки на Прогулке
       </footer>
     </>
   );
